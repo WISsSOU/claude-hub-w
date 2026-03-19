@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Claude Hub" />
+  <meta name="theme-color" content="#1c1c1e" />
+  <title>Claude Hub</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ios-bg: #f2f2f7; --ios-bg2: #ffffff; --ios-bg3: #e5e5ea;
+      --ios-text: #000000; --ios-text2: #3c3c43; --ios-text3: #8e8e93;
+      --ios-blue: #007aff; --ios-green: #34c759; --ios-orange: #ff9500;
+      --ios-purple: #af52de; --ios-red: #ff3b30;
+      --ios-separator: rgba(60,60,67,0.29);
+      --ios-blur-bg: rgba(242,242,247,0.85);
+      --safe-top: env(safe-area-inset-top, 44px);
+      --safe-bottom: env(safe-area-inset-bottom, 20px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ios-bg: #1c1c1e; --ios-bg2: #2c2c2e; --ios-bg3: #3a3a3c;
+        --ios-text: #ffffff; --ios-text2: #ebebf5; --ios-text3: #8e8e93;
+        --ios-separator: rgba(84,84,88,0.65);
+        --ios-blur-bg: rgba(28,28,30,0.85);
+      }
+    }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      background: var(--ios-bg); color: var(--ios-text);
+      overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+    }
+    .status-spacer {
+      height: var(--safe-top); background: var(--ios-blur-bg);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    }
+    .navbar {
+      position: fixed; top: var(--safe-top); left: 0; right: 0; height: 52px;
+      background: var(--ios-blur-bg); backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 0.5px solid var(--ios-separator);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; z-index: 99;
+    }
+    .navbar-title { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+    .navbar-btn {
+      background: none; border: none; color: var(--ios-blue);
+      font-size: 15px; cursor: pointer; padding: 6px 0;
+      font-family: inherit; display: flex; align-items: center; gap: 4px;
+    }
+    .scroll-container {
+      position: fixed; top: calc(var(--safe-top) + 52px);
+      left: 0; right: 0; bottom: calc(var(--safe-bottom) + 56px);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+    }
+    .content { padding: 20px 16px 12px; }
+    .search-wrap { position: relative; margin-bottom: 20px; }
+    .search-bar {
+      width: 100%; height: 38px; background: var(--ios-bg2);
+      border: none; border-radius: 12px; padding: 0 36px;
+      font-size: 15px; font-family: inherit; color: var(--ios-text);
+      outline: none; -webkit-appearance: none;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .search-bar::placeholder { color: var(--ios-text3); }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%;
+      transform: translateY(-50%); color: var(--ios-text3);
+    }
+    .section-header {
+      display: flex; align-items: baseline;
+      justify-content: space-between; margin-bottom: 12px;
+    }
+    .section-title { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+    .section-count { font-size: 13px; color: var(--ios-text3); }
+    .tabs-scroll {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; margin: 0 -16px 20px; padding: 0 16px;
+    }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+    .tabs { display: flex; gap: 8px; width: max-content; }
+    .tab {
+      height: 32px; padding: 0 14px; border-radius: 16px; border: none;
+      font-size: 14px; font-weight: 500; font-family: inherit;
+      cursor: pointer; white-space: nowrap;
+      background: var(--ios-bg2); color: var(--ios-blue);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .tab.active { background: var(--ios-blue); color: #fff; }
+    .app-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0 -4px;
+    }
+    .app-cell {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 12px 4px 16px; cursor: pointer;
+      -webkit-touch-callout: none; user-select: none;
+      animation: fadeInUp 0.3s ease both;
+    }
+    .app-cell:active { opacity: 0.6; }
+    .app-icon-wrap {
+      width: 74px; height: 74px; border-radius: 14px;
+      margin-bottom: 7px; display: flex; align-items: center;
+      justify-content: center; position: relative;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.25);
+      flex-shrink: 0;
+    }
+    .app-icon-wrap::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .app-name {
+      font-size: 11.5px; font-weight: 400; color: var(--ios-text);
+      text-align: center; line-height: 1.3; width: 100%; max-width: 80px;
+      overflow: hidden; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+    .cat-react    { background: linear-gradient(145deg, #4f8ef7, #007aff); }
+    .cat-python   { background: linear-gradient(145deg, #ffcc45, #ff9500); }
+    .cat-doc      { background: linear-gradient(145deg, #4cd964, #34c759); }
+    .cat-hardware { background: linear-gradient(145deg, #cc73f8, #af52de); }
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 60px 20px; text-align: center; gap: 12px;
+    }
+    .empty-icon {
+      width: 64px; height: 64px; background: var(--ios-bg3);
+      border-radius: 18px; display: flex; align-items: center;
+      justify-content: center; color: var(--ios-text3);
+    }
+    .empty-title { font-size: 17px; font-weight: 600; }
+    .empty-sub { font-size: 14px; color: var(--ios-text3); line-height: 1.4; }
+    .tabbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(56px + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+      background: var(--ios-blur-bg); backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 0.5px solid var(--ios-separator);
+      display: flex; align-items: flex-start; justify-content: space-around;
+      padding-top: 8px; z-index: 99;
+    }
+    .tabbar-item {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 3px; cursor: pointer; min-width: 60px; padding: 0 8px;
+      background: none; border: none; font-family: inherit;
+    }
+    .tabbar-item span { font-size: 10px; font-weight: 500; }
+    .tabbar-item.active { color: var(--ios-blue); }
+    .tabbar-item:not(.active) { color: var(--ios-text3); }
+    .sheet-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    }
+    .sheet-overlay.visible { opacity: 1; pointer-events: all; }
+    .sheet {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--ios-bg); border-radius: 20px 20px 0 0;
+      z-index: 201; padding: 0 0 calc(20px + var(--safe-bottom));
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .sheet.visible { transform: translateY(0); }
+    .sheet-handle {
+      width: 36px; height: 4px; background: var(--ios-bg3);
+      border-radius: 2px; margin: 10px auto 4px;
+    }
+    .sheet-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px 16px; border-bottom: 0.5px solid var(--ios-separator);
+    }
+    .sheet-title { font-size: 17px; font-weight: 600; }
+    .sheet-cancel, .sheet-save {
+      font-size: 15px; font-family: inherit;
+      background: none; border: none; cursor: pointer; padding: 4px 0;
+    }
+    .sheet-cancel { color: var(--ios-text3); }
+    .sheet-save { color: var(--ios-blue); font-weight: 600; }
+    .sheet-body { padding: 20px 20px 0; }
+    .form-section {
+      background: var(--ios-bg2); border-radius: 12px;
+      overflow: hidden; margin-bottom: 16px;
+    }
+    .form-row {
+      display: flex; align-items: center; padding: 0 16px;
+      min-height: 48px; gap: 12px;
+      border-bottom: 0.5px solid var(--ios-separator);
+    }
+    .form-row:last-child { border-bottom: none; }
+    .form-label { font-size: 15px; color: var(--ios-text); min-width: 90px; flex-shrink: 0; }
+    .form-input {
+      flex: 1; background: none; border: none; font-size: 15px;
+      font-family: inherit; color: var(--ios-text);
+      outline: none; text-align: right; -webkit-appearance: none;
+    }
+    .form-input::placeholder { color: var(--ios-text3); }
+    .form-select {
+      flex: 1; background: none; border: none; font-size: 15px;
+      font-family: inherit; color: var(--ios-blue);
+      outline: none; text-align: right; -webkit-appearance: none; cursor: pointer;
+    }
+    .form-hint { font-size: 12px; color: var(--ios-text3); margin: -10px 0 16px 4px; line-height: 1.4; }
+    .detail-icon-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 24px 20px 20px; gap: 10px;
+    }
+    .detail-icon {
+      width: 88px; height: 88px; border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2); position: relative;
+    }
+    .detail-icon::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .detail-name { font-size: 20px; font-weight: 700; text-align: center; letter-spacing: -0.3px; }
+    .detail-cat { font-size: 13px; color: var(--ios-text3); }
+    .detail-desc { font-size: 15px; color: var(--ios-text2); line-height: 1.5; padding: 0 20px 16px; }
+    .detail-actions { display: flex; gap: 12px; padding: 0 20px 12px; }
+    .btn-primary {
+      flex: 1; height: 50px; background: var(--ios-blue); color: #fff;
+      border: none; border-radius: 14px; font-size: 16px; font-weight: 600;
+      font-family: inherit; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary:active { opacity: 0.75; }
+    .btn-danger {
+      height: 50px; width: 50px; background: rgba(255,59,48,0.1);
+      color: var(--ios-red); border: none; border-radius: 14px;
+      font-size: 16px; font-family: inherit; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .detail-meta { margin: 0 20px 16px; background: var(--ios-bg2); border-radius: 12px; overflow: hidden; }
+    .meta-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 0.5px solid var(--ios-separator); font-size: 14px;
+    }
+    .meta-row:last-child { border-bottom: none; }
+    .meta-key { color: var(--ios-text3); }
+    .meta-val { color: var(--ios-text); font-weight: 500; }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .stat-card { background: var(--ios-bg2); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+    .stat-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+    .stat-num { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .stat-label { font-size: 13px; color: var(--ios-text3); }
+    .cat-bar-list { display: flex; flex-direction: column; gap: 12px; }
+    .cat-bar-item { display: flex; flex-direction: column; gap: 4px; }
+    .cat-bar-info { display: flex; justify-content: space-between; font-size: 14px; }
+    .cat-bar-name { font-weight: 500; }
+    .cat-bar-count { color: var(--ios-text3); }
+    .cat-bar-track { height: 6px; background: var(--ios-bg3); border-radius: 3px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 3px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .toast {
+      position: fixed; bottom: calc(80px + var(--safe-bottom)); left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(50,50,50,0.9); color: #fff; padding: 10px 20px;
+      border-radius: 20px; font-size: 14px; font-weight: 500;
+      white-space: nowrap; z-index: 300; opacity: 0; pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .install-banner {
+      background: linear-gradient(135deg, #007aff, #5856d6);
+      border-radius: 16px; padding: 14px 16px; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 12px; position: relative;
+    }
+    .install-banner-text { flex: 1; }
+    .install-banner-title { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 2px; }
+    .install-banner-sub { font-size: 12px; color: rgba(255,255,255,0.75); line-height: 1.3; }
+    .install-banner-close {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      width: 24px; height: 24px; border-radius: 50%; font-size: 14px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .install-icon {
+      width: 40px; height: 40px; background: rgba(255,255,255,0.2);
+      border-radius: 12px; display: flex; align-items: center;
+      justify-content: center; color: #fff; flex-shrink: 0;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="status-spacer"></div>
+
+<nav class="navbar">
+  <span class="navbar-title" id="navTitle">Claude Hub</span>
+  <button class="navbar-btn" id="navAction" onclick="openAddSheet()">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </button>
+</nav>
+
+<div class="scroll-container" id="scrollContainer">
+  <div class="content">
+
+```
+<div class="page active" id="pageHome">
+  <div class="install-banner" id="installBanner">
+    <div class="install-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 2v13M8 11l4 4 4-4"/><path d="M20 21H4"/>
+      </svg>
+    </div>
+    <div class="install-banner-text">
+      <div class="install-banner-title">📲 Installer sur l'écran d'accueil</div>
+      <div class="install-banner-sub">Safari → Partager → « Sur l'écran d'accueil »</div>
+    </div>
+    <button class="install-banner-close" onclick="dismissBanner(event)">✕</button>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+    </span>
+    <input class="search-bar" type="search" placeholder="Rechercher un projet…" id="searchInput" oninput="renderGrid()" />
+  </div>
+
+  <div class="tabs-scroll">
+    <div class="tabs">
+      <button class="tab active" data-cat="all" onclick="setTab(this)">Tous</button>
+      <button class="tab" data-cat="react" onclick="setTab(this)">⚛️ React</button>
+      <button class="tab" data-cat="python" onclick="setTab(this)">🐍 Python</button>
+      <button class="tab" data-cat="doc" onclick="setTab(this)">📄 Docs</button>
+      <button class="tab" data-cat="hardware" onclick="setTab(this)">🔌 Hardware</button>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <span class="section-title" id="gridTitle">Tous les projets</span>
+    <span class="section-count" id="gridCount"></span>
+  </div>
+
+  <div class="app-grid" id="appGrid"></div>
+</div>
+
+<div class="page" id="pageStats">
+  <div class="section-header" style="margin-bottom:16px">
+    <span class="section-title">Statistiques</span>
+  </div>
+  <div class="stats-grid" id="statsGrid"></div>
+  <div class="section-header" style="margin-bottom:12px">
+    <span class="section-title" style="font-size:17px">Par catégorie</span>
+  </div>
+  <div class="cat-bar-list" id="catBars"></div>
+</div>
+```
+
+  </div>
+</div>
+
+<div class="tabbar">
+  <button class="tabbar-item active" id="tbHome" onclick="switchPage('home')">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+    <span>Projets</span>
+  </button>
+  <button class="tabbar-item" id="tbStats" onclick="switchPage('stats')">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z"/></svg>
+    <span>Stats</span>
+  </button>
+</div>
+
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeSheets()"></div>
+
+<div class="sheet" id="addSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <button class="sheet-cancel" onclick="closeSheets()">Annuler</button>
+    <span class="sheet-title" id="sheetTitle">Nouveau projet</span>
+    <button class="sheet-save" onclick="saveProject()">Ajouter</button>
+  </div>
+  <div class="sheet-body">
+    <input type="hidden" id="editId" />
+    <div class="form-section">
+      <div class="form-row">
+        <label class="form-label">Nom</label>
+        <input class="form-input" type="text" id="fName" placeholder="Mon projet" />
+      </div>
+      <div class="form-row">
+        <label class="form-label">Catégorie</label>
+        <select class="form-select" id="fCat">
+          <option value="react">⚛️ React / App</option>
+          <option value="python">🐍 Python / Script</option>
+          <option value="doc">📄 Rapport / Doc</option>
+          <option value="hardware">🔌 Hardware / PCB</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-row">
+        <label class="form-label">Lien URL</label>
+        <input class="form-input" type="url" id="fUrl" placeholder="https://…" />
+      </div>
+    </div>
+    <p class="form-hint">Colle ici le lien de l'artifact Claude, GitHub Pages, ou n'importe quelle URL.</p>
+    <div class="form-section">
+      <div class="form-row" style="min-height:80px; align-items:flex-start; padding-top:12px;">
+        <label class="form-label">Notes</label>
+        <textarea class="form-input" id="fDesc" placeholder="Description courte…" rows="3" style="resize:none; padding-top:2px; line-height:1.4;"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="detailSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <button class="sheet-cancel" onclick="closeSheets()">Fermer</button>
+    <span class="sheet-title">Détail</span>
+    <button class="sheet-save" onclick="editCurrent()">Modifier</button>
+  </div>
+  <div id="detailContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'claude_hub_v1';
+const BANNER_KEY  = 'claude_hub_banner';
+let projects = [];
+let currentTab = 'all';
+let currentProjectId = null;
+
+const CAT_META = {
+  react:    { label: 'React / App',     color: '#007aff', cls: 'cat-react'    },
+  python:   { label: 'Python / Script', color: '#ff9500', cls: 'cat-python'   },
+  doc:      { label: 'Rapport / Doc',   color: '#34c759', cls: 'cat-doc'      },
+  hardware: { label: 'Hardware / PCB',  color: '#af52de', cls: 'cat-hardware' },
+};
+
+const ICONS = {
+  react:    `<svg width="38" height="38" viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="white" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="white" stroke-width="1.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="white" stroke-width="1.6" transform="rotate(120 12 12)"/></svg>`,
+  python:   `<svg width="38" height="38" viewBox="0 0 24 24" fill="white"><path d="M12 2C6.48 2 7 4.69 7 4.69V7h5v1H5.5S2 7.58 2 12s3.5 4 3.5 4H7v2.31S6.48 22 12 22s5-2.69 5-2.69V17H12v-1h6.5S22 15.42 22 12s-3.5-4-3.5-4H17V5.69S17.52 2 12 2zm-1.5 1.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm3 16a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>`,
+  doc:      `<svg width="38" height="38" viewBox="0 0 24 24" fill="white"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM8 13h8v1.5H8V13zm0-3h8v1.5H8V10zm0 6h5v1.5H8V16z"/></svg>`,
+  hardware: `<svg width="38" height="38" viewBox="0 0 24 24" fill="white"><path d="M9 3H7v2H5v2H3v2h2v8H3v2h2v2h2v-2h10v2h2v-2h2v-2h-2V9h2V7h-2V5h-2V3h-2v2H9V3zm0 4h6v10H9V7z"/></svg>`,
+};
+
+function load() {
+  try { projects = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { projects = []; }
+  if (!projects.length) {
+    projects = [
+      { id: uid(), name: 'LED Database Manager', cat: 'python', url: 'https://github.com/WISsSOU/LED-DATA-MANAGER-V13.1', desc: 'Outil Tkinter de gestion de composants LED depuis Excel.', created: Date.now() - 86400000*10 },
+      { id: uid(), name: 'CNC 4 Axes', cat: 'hardware', url: '', desc: 'Contrôleur Arduino Mega + TB6600, axes X/Y/Z/T, firmware v6.', created: Date.now() - 86400000*20 },
+      { id: uid(), name: 'Module Audio RF', cat: 'hardware', url: '', desc: 'PCB 4 couches : Si4463 + STM32F411, ISM 868 MHz.', created: Date.now() - 86400000*5 },
+    ];
+    save();
+  }
+}
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); }
+function uid()  { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function getFiltered() {
+  const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+  return projects.filter(p => {
+    const catOk = currentTab === 'all' || p.cat === currentTab;
+    const qOk   = !q || p.name.toLowerCase().includes(q) || (p.desc||'').toLowerCase().includes(q);
+    return catOk && qOk;
+  });
+}
+
+function renderGrid() {
+  const grid     = document.getElementById('appGrid');
+  const title    = document.getElementById('gridTitle');
+  const count    = document.getElementById('gridCount');
+  const filtered = getFiltered();
+  const labels   = { all:'Tous les projets', react:'React / Apps', python:'Python / Scripts', doc:'Docs & Rapports', hardware:'Hardware' };
+  title.textContent = labels[currentTab] || 'Projets';
+  count.textContent = filtered.length + ' projet' + (filtered.length > 1 ? 's' : '');
+  const old = document.getElementById('emptyState');
+  if (old) old.remove();
+  if (!filtered.length) {
+    grid.innerHTML = '';
+    const em = document.createElement('div');
+    em.id = 'emptyState'; em.className = 'empty-state';
+    em.innerHTML = `<div class="empty-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><div class="empty-title">Aucun projet</div><div class="empty-sub">Appuie sur + pour ajouter<br>ton premier projet.</div>`;
+    grid.parentNode.insertBefore(em, grid.nextSibling);
+    return;
+  }
+  grid.innerHTML = filtered.map((p, i) => {
+    const meta = CAT_META[p.cat] || CAT_META.react;
+    return `<div class="app-cell" style="animation-delay:${i*0.04}s" onclick="openDetail('${p.id}')">
+      <div class="app-icon-wrap ${meta.cls}">${ICONS[p.cat]}</div>
+      <span class="app-name">${esc(p.name)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const statsGrid = document.getElementById('statsGrid');
+  const catBars   = document.getElementById('catBars');
+  const total     = projects.length;
+  const withLink  = projects.filter(p => p.url).length;
+  const activeCats = Object.keys(CAT_META).filter(c => projects.some(p => p.cat === c)).length;
+  const thisWeek  = projects.filter(p => Date.now() - p.created < 7*86400000).length;
+  const cards = [
+    { num: total,     label: 'Projets total',    color: '#007aff', bg: 'rgba(0,122,255,0.12)',   icon: '📁' },
+    { num: withLink,  label: 'Avec lien URL',     color: '#34c759', bg: 'rgba(52,199,89,0.12)',   icon: '🔗' },
+    { num: activeCats,label: 'Catégories',        color: '#ff9500', bg: 'rgba(255,149,0,0.12)',   icon: '🏷️' },
+    { num: thisWeek,  label: 'Cette semaine',     color: '#af52de', bg: 'rgba(175,82,222,0.12)',  icon: '📅' },
+  ];
+  statsGrid.innerHTML = cards.map(c => `<div class="stat-card"><div class="stat-icon" style="background:${c.bg};font-size:20px">${c.icon}</div><div class="stat-num" style="color:${c.color}">${c.num}</div><div class="stat-label">${c.label}</div></div>`).join('');
+  const cats = Object.entries(CAT_META).map(([key, meta]) => ({ key, meta, count: projects.filter(p => p.cat === key).length })).sort((a,b) => b.count - a.count);
+  const maxCount = Math.max(...cats.map(c => c.count), 1);
+  catBars.innerHTML = cats.map(c => `<div class="cat-bar-item"><div class="cat-bar-info"><span class="cat-bar-name">${c.meta.label}</span><span class="cat-bar-count">${c.count} projet${c.count>1?'s':''}</span></div><div class="cat-bar-track"><div class="cat-bar-fill" style="width:${(c.count/maxCount)*100}%;background:${c.meta.color}"></div></div></div>`).join('');
+}
+
+function setTab(el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = el.dataset.cat;
+  renderGrid();
+}
+
+function switchPage(page) {
+  document.getElementById('pageHome').classList.toggle('active', page === 'home');
+  document.getElementById('pageStats').classList.toggle('active', page === 'stats');
+  document.getElementById('tbHome').classList.toggle('active', page === 'home');
+  document.getElementById('tbStats').classList.toggle('active', page === 'stats');
+  document.getElementById('navTitle').textContent = page === 'home' ? 'Claude Hub' : 'Statistiques';
+  document.getElementById('navAction').style.display = page === 'home' ? '' : 'none';
+  if (page === 'stats') renderStats();
+  document.getElementById('scrollContainer').scrollTop = 0;
+}
+
+function openSheet(id) {
+  document.getElementById('sheetOverlay').classList.add('visible');
+  document.getElementById(id).classList.add('visible');
+}
+function closeSheets() {
+  document.getElementById('sheetOverlay').classList.remove('visible');
+  document.querySelectorAll('.sheet').forEach(s => s.classList.remove('visible'));
+}
+function openAddSheet() {
+  document.getElementById('editId').value = '';
+  document.getElementById('sheetTitle').textContent = 'Nouveau projet';
+  document.querySelector('#addSheet .sheet-save').textContent = 'Ajouter';
+  document.getElementById('fName').value = '';
+  document.getElementById('fUrl').value = '';
+  document.getElementById('fDesc').value = '';
+  document.getElementById('fCat').value = 'react';
+  openSheet('addSheet');
+  setTimeout(() => document.getElementById('fName').focus(), 400);
+}
+function openDetail(id) {
+  currentProjectId = id;
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  const meta = CAT_META[p.cat];
+  const date = new Date(p.created).toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric' });
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-icon-wrap">
+      <div class="detail-icon ${meta.cls}">${ICONS[p.cat]}</div>
+      <div class="detail-name">${esc(p.name)}</div>
+      <div class="detail-cat">${meta.label}</div>
+    </div>
+    ${p.desc ? `<p class="detail-desc">${esc(p.desc)}</p>` : ''}
+    <div class="detail-actions">
+      ${p.url ? `<button class="btn-primary" onclick="window.open('${esc(p.url)}','_blank')">🔗 Ouvrir</button>` : `<button class="btn-primary" style="opacity:.5" disabled>Pas de lien</button>`}
+      <button class="btn-danger" onclick="deleteProject('${id}')">🗑️</button>
+    </div>
+    <div class="detail-meta">
+      <div class="meta-row"><span class="meta-key">Catégorie</span><span class="meta-val">${meta.label}</span></div>
+      <div class="meta-row"><span class="meta-key">Ajouté le</span><span class="meta-val">${date}</span></div>
+      ${p.url ? `<div class="meta-row"><span class="meta-key">URL</span><span class="meta-val" style="font-size:12px;color:var(--ios-blue);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.url)}</span></div>` : ''}
+    </div>`;
+  openSheet('detailSheet');
+}
+function editCurrent() {
+  const p = projects.find(x => x.id === currentProjectId);
+  if (!p) return;
+  closeSheets();
+  setTimeout(() => {
+    document.getElementById('editId').value = p.id;
+    document.getElementById('sheetTitle').textContent = 'Modifier';
+    document.querySelector('#addSheet .sheet-save').textContent = 'Enregistrer';
+    document.getElementById('fName').value = p.name;
+    document.getElementById('fUrl').value = p.url || '';
+    document.getElementById('fDesc').value = p.desc || '';
+    document.getElementById('fCat').value = p.cat;
+    openSheet('addSheet');
+  }, 320);
+}
+function saveProject() {
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { showToast('⚠️ Nom requis'); return; }
+  const editId = document.getElementById('editId').value;
+  const obj = {
+    id: editId || uid(), name,
+    cat: document.getElementById('fCat').value,
+    url: document.getElementById('fUrl').value.trim(),
+    desc: document.getElementById('fDesc').value.trim(),
+    created: editId ? (projects.find(p=>p.id===editId)?.created || Date.now()) : Date.now(),
+  };
+  if (editId) { const i = projects.findIndex(p=>p.id===editId); if (i>=0) projects[i]=obj; }
+  else projects.unshift(obj);
+  save(); closeSheets(); renderGrid();
+  showToast(editId ? '✅ Modifié' : '✅ Projet ajouté');
+}
+function deleteProject(id) {
+  if (!confirm('Supprimer ce projet ?')) return;
+  projects = projects.filter(p => p.id !== id);
+  save(); closeSheets(); renderGrid();
+  showToast('🗑️ Supprimé');
+}
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+function dismissBanner(e) {
+  e.stopPropagation();
+  document.getElementById('installBanner').style.display = 'none';
+  localStorage.setItem(BANNER_KEY, '1');
+}
+
+load();
+renderGrid();
+if (localStorage.getItem(BANNER_KEY) || window.navigator.standalone) {
+  const b = document.getElementById('installBanner');
+  if (b) b.style.display = 'none';
+}
+</script>
+
+</body>
+</html>
